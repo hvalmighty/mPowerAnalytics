@@ -238,7 +238,7 @@ async function run() {
   }
 }
 
-function render() {
+function render(opts = {}) {
   const c = ctx.model.config;
   setBase(ctx.model.baseCurrency || c.baseCurrency || 'PHP');
   destroyCharts();
@@ -258,7 +258,7 @@ function render() {
   renderDQ($('tab-dq'), ctx);
   // charts in hidden tabs need a resize once shown
   document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => window.dispatchEvent(new Event('resize')), { once: true }));
-  $('report').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  if (!opts.keepScroll) $('report').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
 
 function exportExcel() {
@@ -305,3 +305,19 @@ function exportExcel() {
   const out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
   saveFile(`${model.config.name.replace(/[^\w\-]+/g, '_')}_report_${model.config.valuationDate}.xlsx`, out);
 }
+
+// ---- theme: light by default; a dark choice is remembered on this device
+function setThemeButton(t) {
+  const next = t === 'dark' ? 'light' : 'dark';
+  $('btnTheme').setAttribute('aria-label', `Switch to ${next} theme`);
+  $('btnTheme').title = `Switch to ${next} theme`;
+}
+function applyTheme(t) {
+  if (t === 'dark') document.documentElement.dataset.theme = 'dark';
+  else delete document.documentElement.dataset.theme;
+  setThemeButton(t);
+  try { localStorage.setItem('mpwTheme', t); } catch { /* storage unavailable: the choice lasts for this page only */ }
+  if (ctx) render({ keepScroll: true }); // charts take their colours when they are drawn
+}
+setThemeButton(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
+$('btnTheme').addEventListener('click', () => applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));

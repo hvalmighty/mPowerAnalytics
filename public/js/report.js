@@ -414,7 +414,7 @@ export function renderRebalance(el, ctx) {
   const cols = [
     { h: 'Security', l: true, f: (x) => esc(x.name) }, { h: 'Ticker', l: true, f: (x) => esc(x.ticker) },
     { h: 'Ccy', l: true, f: (x) => esc(x.currency) },
-    { h: 'Action', l: true, f: (x) => x.action === 'Hold' ? 'Hold' : `<b style="color:${x.action === 'Buy' ? '#2e7d32' : '#c62828'}">${x.action}</b>` },
+    { h: 'Action', l: true, f: (x) => x.action === 'Hold' ? 'Hold' : `<b style="color:${x.action === 'Buy' ? 'var(--pos)' : 'var(--neg)'}">${x.action}</b>` },
     { h: 'Current wt', f: (x) => pct(x.wp) }, { h: 'Bench. wt', f: (x) => pct(x.wb) },
     { h: 'Proposed wt', f: (x) => pct(x.newW) }, { h: 'Active after', f: (x) => pct(x.active), v: (x) => x.active, signed: true },
     { h: 'Order amount (USD)', f: (x) => money(x.amount), v: (x) => x.amount, signed: true },
@@ -426,7 +426,7 @@ export function renderRebalance(el, ctx) {
   const shown = R.rows.filter((r) => r.action !== 'Hold' || r.mv > 0 || r.wb > 0);
   const body = table(cols, shown, total);
   el.innerHTML = kpis + panel('Portfolio vs benchmark — rebalancing orders',
-    `<div style="margin:0 0 10px"><button id="btnGenOrders" type="button" style="padding:8px 16px;border:2px solid #1565c0;background:#fff;color:#1565c0;border-radius:6px;cursor:pointer;font-weight:700;font-size:14px">Generate orders</button></div>` + body,
+    `<div style="margin:0 0 10px"><button id="btnGenOrders" type="button" style="padding:8px 16px;border:2px solid #1565c0;background:var(--surface);color:#1565c0;border-radius:6px;cursor:pointer;font-weight:700;font-size:14px">Generate orders</button></div>` + body,
     `Targets are benchmark weight × current NAV. Names above target and holdings outside the benchmark are sold; names below target are bought. Edit a quantity (+ buy, − sell) to see the allocation and mismatch recompute. As at ${esc(R.asOf)}; statement prices; trading costs, lot sizes and FX moves are not modelled.`);
   el.querySelector('#btnGenOrders').addEventListener('click', () => openOrdersPopup(R));
   el.querySelectorAll('input[data-ticker]').forEach((inp) => inp.addEventListener('change', () => {
@@ -440,7 +440,7 @@ export function renderRebalance(el, ctx) {
 function openOrdersPopup(R) {
   const orders = R.rows.filter((r) => r.action !== 'Hold');
   const cols = [
-    { h: 'Action', l: true, f: (x) => `<b style="color:${x.action === 'Buy' ? '#2e7d32' : '#c62828'}">${x.action}</b>` },
+    { h: 'Action', l: true, f: (x) => `<b style="color:${x.action === 'Buy' ? 'var(--pos)' : 'var(--neg)'}">${x.action}</b>` },
     { h: 'Security', l: true, f: (x) => esc(x.name) },
     { h: 'Ticker', l: true, f: (x) => esc(x.ticker) }, { h: 'Ccy', l: true, f: (x) => esc(x.currency) },
     { h: 'Order amount', f: (x) => fmt.php(x.amount, 0), v: (x) => x.amount, signed: true },
@@ -450,10 +450,10 @@ function openOrdersPopup(R) {
   const total = { name: `${orders.length} orders`, ticker: '', currency: '', action: '', amount: R.totals.net, localPx: null, units: null };
   const overlay = document.createElement('div');
   overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000;display:flex;align-items:center;justify-content:center;padding:16px';
-  overlay.innerHTML = `<div role="dialog" aria-label="Rebalancing orders" style="background:#fff;color:#000;max-width:1100px;width:100%;max-height:85vh;overflow:auto;border-radius:8px;padding:18px 20px;box-shadow:0 10px 40px rgba(0,0,0,.3)">
+  overlay.innerHTML = `<div role="dialog" aria-label="Rebalancing orders" style="background:var(--surface);color:var(--text);max-width:1100px;width:100%;max-height:85vh;overflow:auto;border-radius:8px;padding:18px 20px;box-shadow:0 10px 40px rgba(0,0,0,.3)">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-      <h3 style="margin:0;color:#19395c">Rebalancing orders (buys and sells)</h3>
-      <button type="button" id="btnCloseOrders" aria-label="Close" style="border:0;background:none;font-size:22px;cursor:pointer;color:#000">×</button>
+      <h3 style="margin:0;color:var(--accent)">Rebalancing orders (buys and sells)</h3>
+      <button type="button" id="btnCloseOrders" aria-label="Close" style="border:0;background:none;font-size:22px;cursor:pointer;color:var(--text)">×</button>
     </div>
     <div style="display:flex;justify-content:flex-end;margin:0 0 10px">
       <button type="button" id="btnPushOrders" title="Downloads the orders as an Excel file for loading into your PMS or broker. No direct connection exists." style="padding:8px 16px;border:0;background:#1565c0;color:#fff;border-radius:6px;cursor:pointer;font-weight:700;font-size:14px">Push orders (download Excel)</button>
