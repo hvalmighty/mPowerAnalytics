@@ -11,7 +11,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 // Reporting currency of the portfolio being shown (PHP for PSE portfolios, USD for the Arabian one).
 let BASE = 'PHP';
 export function setBase(code) { BASE = (code || 'PHP').toUpperCase(); }
-const sym = () => (BASE === 'PHP' ? '₱' : BASE === 'USD' ? '$' : BASE + ' ');
+const sym = () => (BASE === 'PHP' ? '₱' : BASE === 'USD' ? '$' : BASE === 'THB' ? '฿' : BASE + ' ');
 export const fmt = {
   php: (x, dp = 0) => (x == null || !isFinite(x) ? '–' : (x < 0 ? '−' : '') + sym() + Math.abs(x).toLocaleString('en-US', { minimumFractionDigits: dp, maximumFractionDigits: dp })),
   pct: (x, dp = 2) => (x == null || !isFinite(x) ? '–' : (x < 0 ? '−' : '') + Math.abs(x * 100).toFixed(dp) + '%'),
@@ -278,11 +278,11 @@ export function renderAttribution(el, ctx) {
   const defHtml = def ? '<div class="grid1">' + panel(`${esc(ctx.model.config.benchmarkName || 'Benchmark')} — constituents (reconstituted to 100%)`, table([
     { h: 'Security', l: true, f: (x) => esc(x.name) }, { h: 'Ticker', l: true, f: (x) => esc(x.ticker) },
     { h: 'Country', l: true, f: (x) => esc(x.country) }, { h: 'Currency', l: true, f: (x) => esc(x.currency) },
-    { h: 'Sector', l: true, f: (x) => esc(x.sector) }, { h: 'Float cap (USD bn)', f: (x) => x.floatCapUsdBn.toFixed(2) },
+    { h: 'Sector', l: true, f: (x) => esc(x.sector) }, { h: 'Float cap (USD bn)', f: (x) => (x.floatCapUsdBn == null ? '–' : x.floatCapUsdBn.toFixed(2)) },
     { h: 'Factsheet wt', f: (x) => x.factsheetWeight.toFixed(2) + '%' }, { h: 'Benchmark wt', f: (x) => fmt.pct(x.weight, 2) },
     { h: 'Price data', l: true, f: (x) => esc(x.priceStatus) },
-  ], def, { name: 'Total', ticker: '', country: '', currency: '', sector: '', priceStatus: '', factsheetWeight: def.reduce((s, x) => s + x.factsheetWeight, 0), weight: 1, floatCapUsdBn: def.reduce((s, x) => s + x.floatCapUsdBn, 0) }),
-  'Weights are the published index weights divided by their total (49.98%). Benchmark prices are simulated with a stated 5% annual drift assumption; no market history was available.') + '</div>' : '';
+  ], def, { name: 'Total', ticker: '', country: '', currency: '', sector: '', priceStatus: '', factsheetWeight: def.reduce((s, x) => s + x.factsheetWeight, 0), weight: 1, floatCapUsdBn: def.every((x) => x.floatCapUsdBn != null) ? def.reduce((s, x) => s + x.floatCapUsdBn, 0) : null }),
+  `Weights are the index weights divided by their total (${def.reduce((s, x) => s + x.factsheetWeight, 0).toFixed(2)}%). Benchmark prices are simulated with a stated 5% annual drift assumption; no market history was available.`) + '</div>' : '';
   if (!a || a.skipped) { el.innerHTML = `<div class="msg warn">${esc(a ? a.skipped : 'Attribution not computed.')}</div>` + defHtml; return; }
   let html = '<div class="kpis">';
   html += kpi('Portfolio return', fmt.pct(a.portReturn));

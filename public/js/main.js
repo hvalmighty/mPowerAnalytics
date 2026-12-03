@@ -17,8 +17,14 @@ const priceWb = null; // prices are built in; a price-file upload may return lat
 
 // Built-in prices (public/data/market_prices.json)
 let builtin = null, builtinInfo = null, builtinRaw = null;
-let arabianRaw = null; // Arabian portfolio: USD prices + MSCI Arabian Markets constituents (public/data/arabian_data.json)
-const DEFAULT_PORTFOLIOS = ['Portfolio_upload.xlsx', 'Portfolio_Arabian.xlsx'];
+// Funds with their own holdings workbook, price/benchmark JSON and benchmark index.
+const FUNDS = [
+  { key: 'arabian', match: 'Arabian', holdings: 'Portfolio_Arabian.xlsx', data: 'arabian_data.json' }, // USD base, MSCI Arabian Markets
+  { key: 'thai', match: 'Thai', holdings: 'Portfolio_Thai.xlsx', data: 'thai_data.json' },           // THB base, SET Total Return Index
+];
+const fundRaw = {}; // fund key -> data JSON
+const fundOf = (name) => FUNDS.find((f) => name.includes(f.match))?.key ?? 'pse';
+const DEFAULT_PORTFOLIOS = ['Portfolio_upload.xlsx', ...FUNDS.map((f) => f.holdings)];
 let pms = null; // parsed mPower position report (portfolio dropdown)
 const builtinReady = HOSTED ? Promise.resolve() : fetch('/data/market_prices.json').then((r) => (r.ok ? r.json() : null)).then((j) => {
   if (!j || !j.dates) return;
@@ -70,8 +76,7 @@ if (!HOSTED) (async () => {
       const r = await fetch('/data/' + name);
       if (r.ok && await loadBuffer(await r.arrayBuffer(), name, false, any)) any = true;
     }
-    const ar = await fetch('/data/arabian_data.json');
-    if (ar.ok) arabianRaw = await ar.json();
+    for (const f of FUNDS) { const r = await fetch('/data/' + f.data); if (r.ok) fundRaw[f.key] = await r.json(); }
     if (any) await run(); else $('emptyState').hidden = false;
   } catch { if (!workbook) $('emptyState').hidden = false; }
 })();
@@ -113,7 +118,7 @@ async function loadBuffer(buf, name, sample, append = false) {
   try {
     const wb = XLSX.read(buf, { type: 'array' });
     const parsed = isPositionReport(wb) ? parsePositionReport(wb) : null;
-    if (parsed) parsed.portfolios.forEach((p) => { p.src = name.includes('Arabian') ? 'arabian' : 'pse'; p.file = name; });
+    if (parsed) parsed.portfolios.forEach((p) => { p.src = fundOf(name); p.file = name; });
     if (append && !parsed) return false; // a second default file that is not a position report is skipped
     if (append && pms) pms = { portfolios: [...pms.portfolios, ...parsed.portfolios] };
     else pms = parsed;
@@ -137,17 +142,17 @@ async function loadBuffer(buf, name, sample, append = false) {
   }
 }
 
-// Benchmark choices depend on the portfolio: PSE portfolios use the PSEi, the Arabian portfolio the MSCI index.
-function setBenchmarkOptions(arab) {
+// Benchmark choices depend on the portfolio: PSE portfolios use the PSEi, each fund its own index.
+function setBenchmarkOptions(src) {
   const sel = $('selBenchmark');
-  const kind = arab ? 'arab' : 'pse';
-  if (sel.dataset.kind === kind) return;
+  if (sel.dataset.kind === src) return;
   sel.innerHTML = '';
+  const fund = fundRaw[src];
   const o = document.createElement('option');
-  o.value = arab ? 'MSCIAM' : 'PSEI';
-  o.textContent = arab ? (arabianRaw?.benchmark?.name || 'MSCI Arabian Markets IMI Index (USD)') : 'PSEi – PSE Composite Index';
+  o.value = fund ? fund.benchmark.id : 'PSEI';
+  o.textContent = fund ? fund.benchmark.name : 'PSEi – PSE Composite Index';
   sel.appendChild(o);
-  sel.dataset.kind = kind;
+  sel.dataset.kind = src;
 }
 
 function showTab(name) {
@@ -178,10 +183,10 @@ async function run() {
     let model;
     if (pms) {
       const pf = pms.portfolios[+$('selPortfolio').value || 0];
-      const arab = pf.src === 'arabian';
-      setBenchmarkOptions(arab);
+      setBenchmarkOptions(pf.src);
       const bsel = $('selBenchmark');
-      if (arab) model = buildModelFromPortfolio(pf, arabianRaw, { id: 'MSCIAM', name: arabianRaw.benchmark.name });
+      const fund = fundRaw[pf.src];
+      if (fund) model = buildModelFromPortfolio(pf, fund, { id: fund.benchmark.id, name: fund.benchmark.name });
       else model = buildModelFromPortfolio(pf, builtinRaw || { dates: lastYearDates(), series: {} }, { id: bsel.value, name: bsel.options[bsel.selectedIndex].textContent.replace(/^PSEi – /, '') + ' (PSEi)' });
       model.fileName = pf.file;
     } else model = parseWorkbook(workbook, priceWb, demoish() ? null : builtin);
